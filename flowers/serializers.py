@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Bouquet, Order
@@ -27,3 +30,11 @@ class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = ["id", "bouquet", "owner", "delivery_date"]
+
+    def validate_delivery_date(self, value):
+        earliest_date = timezone.localdate() + timedelta(days=1)
+        if value < earliest_date:
+            raise serializers.ValidationError(
+                "Доставка возможна начиная с завтрашнего дня."
+            )
+        return value

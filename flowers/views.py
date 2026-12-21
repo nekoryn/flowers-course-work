@@ -1,5 +1,7 @@
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
 
 from .filters import BouquetFilter
 from .models import Bouquet, Order
@@ -14,6 +16,19 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     filterset_class = BouquetFilter
     search_fields = ["name"]
+
+    @action(methods=["get"], detail=False)
+    def seasonal(self, request):
+        """Возвращает сезонные букеты, которые ещё доступны в каталоге."""
+        bouquets = self.get_queryset().filter(seasonal=True, archived=False)
+        page = self.paginate_queryset(bouquets)
+
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(bouquets, many=True)
+        return Response(serializer.data)
 
 
 class OrderViewSet(

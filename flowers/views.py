@@ -1,6 +1,7 @@
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
+from .filters import BouquetFilter
 from .models import Bouquet, Order
 from .serializers import BouquetSerializer, OrderSerializer
 
@@ -11,6 +12,7 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Bouquet.objects.all()
     serializer_class = BouquetSerializer
     permission_classes = [AllowAny]
+    filterset_class = BouquetFilter
 
 
 class OrderViewSet(

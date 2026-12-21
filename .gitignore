@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+pip-wheel-metadata/
+*.egg-info/
+
+# Django
+db.sqlite3
+/staticfiles/
+/media/
+
+# Окружение
+.env
+
+# Docker
+postgres_data/
+
+# Системные файлы
+.DS_Store

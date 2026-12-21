@@ -31,6 +31,7 @@ class Bouquet(models.Model):
     archived = models.BooleanField("В архиве", default=False)
 
     class Meta:
+        ordering = ["name", "id"]
         verbose_name = "Букет"
         verbose_name_plural = "Букеты"
 
@@ -56,6 +57,7 @@ class Order(models.Model):
     delivery_date = models.DateField("Дата доставки")
 
     class Meta:
+        ordering = ["delivery_date", "id"]
         verbose_name = "Заказ"
         verbose_name_plural = "Заказы"
 

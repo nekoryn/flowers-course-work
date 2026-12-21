@@ -7,6 +7,15 @@ from simple_history.admin import SimpleHistoryAdmin
 from .models import Bouquet, Occasion, Order
 
 
+class OrderInline(admin.TabularInline):
+    """Показывает заказы букета на той же странице."""
+
+    model = Order
+    extra = 0
+    fields = ["owner", "delivery_date"]
+    autocomplete_fields = ["owner"]
+
+
 class BouquetResource(resources.ModelResource):
     """Настраивает состав и представление колонок XLSX-файла."""
 
@@ -32,7 +41,8 @@ class BouquetResource(resources.ModelResource):
 
 @admin.register(Occasion)
 class OccasionAdmin(admin.ModelAdmin):
-    pass
+    list_display = ["name"]
+    search_fields = ["name"]
 
 
 @admin.register(Bouquet)
@@ -40,8 +50,30 @@ class BouquetAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     resource_classes = [BouquetResource]
     export_formats = [base_formats.XLSX]
     skip_export_form = True
+    inlines = [OrderInline]
+    list_display = [
+        "name",
+        "occasion",
+        "price",
+        "stems",
+        "seasonal",
+        "archived",
+        "order_count",
+    ]
+    search_fields = ["name", "occasion__name"]
+    list_filter = ["occasion", "seasonal", "archived"]
+    fieldsets = [
+        ("Основные сведения", {"fields": ["name", "occasion", "price"]}),
+        ("Характеристики", {"fields": ["stems", "seasonal", "archived"]}),
+    ]
+
+    @admin.display(description="Количество заказов")
+    def order_count(self, bouquet):
+        return bouquet.orders.count()
 
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    pass
+    list_display = ["bouquet", "owner", "delivery_date"]
+    search_fields = ["bouquet__name", "owner__username"]
+    list_filter = ["delivery_date"]

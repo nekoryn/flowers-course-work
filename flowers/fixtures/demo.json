@@ -1,0 +1,197 @@
+[
+  {
+    "model": "auth.user",
+    "pk": 1,
+    "fields": {
+      "password": "pbkdf2_sha256$1000000$qng5jq3QIaxVFNCaxM2qIW$2qzEWiAUeWhrjfs3YzKLvVQMYhOMZL3PEWwj9r7iNgo=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "anna",
+      "first_name": "Анна",
+      "last_name": "Цветкова",
+      "email": "anna@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-01-01T12:00:00Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "pk": 2,
+    "fields": {
+      "password": "pbkdf2_sha256$1000000$qng5jq3QIaxVFNCaxM2qIW$2qzEWiAUeWhrjfs3YzKLvVQMYhOMZL3PEWwj9r7iNgo=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "boris",
+      "first_name": "Борис",
+      "last_name": "Летов",
+      "email": "boris@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-01-01T12:00:00Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "flowers.occasion",
+    "pk": 1,
+    "fields": { "name": "День рождения" }
+  },
+  {
+    "model": "flowers.occasion",
+    "pk": 2,
+    "fields": { "name": "Свадьба" }
+  },
+  {
+    "model": "flowers.occasion",
+    "pk": 3,
+    "fields": { "name": "Свидание" }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 1,
+    "fields": {
+      "name": "Розовое утро",
+      "occasion": 1,
+      "price": "2500.00",
+      "stems": 9,
+      "seasonal": true,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 2,
+    "fields": {
+      "name": "Весенние розы",
+      "occasion": 3,
+      "price": "1800.00",
+      "stems": 7,
+      "seasonal": true,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 3,
+    "fields": {
+      "name": "Свадебная орхидея",
+      "occasion": 2,
+      "price": "4500.00",
+      "stems": 11,
+      "seasonal": false,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 4,
+    "fields": {
+      "name": "Нежное свидание",
+      "occasion": 3,
+      "price": "2900.00",
+      "stems": 5,
+      "seasonal": false,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 5,
+    "fields": {
+      "name": "Праздничный взрыв",
+      "occasion": 1,
+      "price": "3500.00",
+      "stems": 15,
+      "seasonal": false,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 6,
+    "fields": {
+      "name": "Зимний букет",
+      "occasion": 1,
+      "price": "3200.00",
+      "stems": 10,
+      "seasonal": true,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 7,
+    "fields": {
+      "name": "Осенняя гортензия",
+      "occasion": 2,
+      "price": "2700.00",
+      "stems": 8,
+      "seasonal": true,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 8,
+    "fields": {
+      "name": "Весенние розы",
+      "occasion": 3,
+      "price": "2200.00",
+      "stems": 9,
+      "seasonal": true,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 9,
+    "fields": {
+      "name": "Солнечный день",
+      "occasion": 1,
+      "price": "1900.00",
+      "stems": 6,
+      "seasonal": false,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 10,
+    "fields": {
+      "name": "Розовая мечта",
+      "occasion": 3,
+      "price": "4100.00",
+      "stems": 12,
+      "seasonal": false,
+      "archived": false
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 11,
+    "fields": {
+      "name": "Свадебные розы",
+      "occasion": 2,
+      "price": "4800.00",
+      "stems": 13,
+      "seasonal": false,
+      "archived": true
+    }
+  },
+  {
+    "model": "flowers.bouquet",
+    "pk": 12,
+    "fields": {
+      "name": "Сезонные астры",
+      "occasion": 1,
+      "price": "1500.00",
+      "stems": 7,
+      "seasonal": true,
+      "archived": false
+    }
+  }
+]

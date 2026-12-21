@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 
 class Occasion(models.Model):
@@ -29,6 +30,7 @@ class Bouquet(models.Model):
     stems = models.PositiveIntegerField("Количество стеблей")
     seasonal = models.BooleanField("Сезонный", default=False)
     archived = models.BooleanField("В архиве", default=False)
+    history = HistoricalRecords()
 
     class Meta:
         ordering = ["name", "id"]

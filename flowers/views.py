@@ -13,6 +13,7 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BouquetSerializer
     permission_classes = [AllowAny]
     filterset_class = BouquetFilter
+    search_fields = ["name"]
 
 
 class OrderViewSet(

@@ -738,3 +738,81 @@ class AdditionalActionsTests(APITestCase):
         order = Order.objects.get()
         self.assertEqual(order.bouquet, self.bouquet)
         self.assertEqual(order.owner, self.user)
+
+
+class FilteringMethodsTests(APITestCase):
+    """Проверяет четыре способа фильтрации из пункта 17."""
+
+    fixtures = ["demo.json"]
+
+    def test_named_path_argument_filters_bouquets(self):
+        """Именованный аргумент пути occasion_id отбирает букеты повода."""
+        response = self.client.get("/api/bouquets/occasion/3/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 4)
+        self.assertEqual(
+            {item["id"] for item in response.data["results"]},
+            {2, 4, 8, 10},
+        )
+        self.assertTrue(
+            all(item["occasion"] == 3 for item in response.data["results"])
+        )
+
+    def test_django_filter_backend_filterset(self):
+        """DjangoFilterBackend применяет параметр occasion FilterSet."""
+        response = self.client.get("/api/bouquets/?occasion=1")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 5)
+        self.assertTrue(
+            all(item["occasion"] == 1 for item in response.data["results"])
+        )
+
+    def test_request_query_params_filters_prices(self):
+        """Действие читает price_max через request.query_params."""
+        response = self.client.get(
+            "/api/bouquets/price-lte/?price_max=3000"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 7)
+        self.assertTrue(
+            all(
+                Decimal(item["price"]) <= Decimal("3000")
+                for item in response.data["results"]
+            )
+        )
+        self.assertEqual(
+            self.client.get("/api/bouquets/price-lte/").status_code, 400
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/bouquets/price-lte/?price_max=wrong"
+            ).status_code,
+            400,
+        )
+
+    def test_request_user_filters_orders(self):
+        """QuerySet заказов фильтруется по текущему request.user."""
+        users = get_user_model()
+        anna = users.objects.get(username="anna")
+        boris = users.objects.get(username="boris")
+        own = Order.objects.create(
+            bouquet_id=1,
+            owner=anna,
+            delivery_date=date(2031, 1, 1),
+        )
+        Order.objects.create(
+            bouquet_id=2,
+            owner=boris,
+            delivery_date=date(2031, 1, 1),
+        )
+        self.client.force_authenticate(user=anna)
+
+        response = self.client.get("/api/orders/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], own.pk)
+        self.assertEqual(Order.objects.count(), 2)

@@ -347,6 +347,48 @@ class AdminConfigurationTests(APITestCase):
                     self.assertTrue(row[1])
                     self.assertEqual(len(str(row[2]).split(".")[-1]), 2)
 
+    def test_xlsx_two_work_scenarios(self):
+        cases = [
+            (
+                "active_prices",
+                {"archived": False},
+                "/admin/flowers/bouquet/export/?archived__exact=0",
+            ),
+            (
+                "seasonal_prices",
+                {"seasonal": True, "archived": False},
+                (
+                    "/admin/flowers/bouquet/export/"
+                    "?seasonal__exact=1&archived__exact=0"
+                ),
+            ),
+        ]
+
+        for scenario_name, filters, url in cases:
+            with self.subTest(scenario=scenario_name):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                workbook = load_workbook(
+                    BytesIO(response.content), read_only=True
+                )
+                rows = list(workbook.active.iter_rows(values_only=True))
+                expected_ids = list(
+                    Bouquet.objects.filter(**filters)
+                    .order_by("id")
+                    .values_list("id", flat=True)
+                )
+                self.assertEqual(rows[0], ("id", "occasion", "price"))
+                self.assertEqual(
+                    [row[0] for row in rows[1:]], expected_ids
+                )
+                occasion_names = set(
+                    Occasion.objects.values_list("name", flat=True)
+                )
+                for row in rows[1:]:
+                    self.assertIn(row[1], occasion_names)
+                    self.assertIsInstance(row[2], str)
+                    self.assertEqual(len(row[2].split(".")[-1]), 2)
+
 
 class QQueriesTests(APITestCase):
     """Проверяет два условия из варианта с операторами И, ИЛИ и НЕ."""

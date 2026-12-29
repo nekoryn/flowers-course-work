@@ -8,6 +8,10 @@ from openpyxl import load_workbook
 from rest_framework.test import APIClient, APITestCase
 
 from .models import Bouquet, Occasion, Order
+from .queries import (
+    large_or_expensive_nonseasonal_for_occasion,
+    seasonal_or_cheap_for_occasion,
+)
 
 
 class OrderApiTests(APITestCase):
@@ -341,3 +345,78 @@ class AdminConfigurationTests(APITestCase):
                 for row in rows[1:]:
                     self.assertTrue(row[1])
                     self.assertEqual(len(str(row[2]).split(".")[-1]), 2)
+
+
+class QQueriesTests(APITestCase):
+    """Проверяет два условия из варианта с операторами И, ИЛИ и НЕ."""
+
+    fixtures = ["demo.json"]
+
+    def test_seasonal_or_cheap_for_occasion_excludes_archived(self):
+        """Сезонные или недорогие для повода 1, но не архивные."""
+        occasion = Occasion.objects.get(pk=1)
+        archived_cheap = Bouquet.objects.create(
+            name="Архивный дешёвый букет",
+            occasion=occasion,
+            price="1000.00",
+            stems=5,
+            seasonal=False,
+            archived=True,
+        )
+
+        result_ids = set(
+            seasonal_or_cheap_for_occasion(occasion.pk).values_list(
+                "id", flat=True
+            )
+        )
+
+        self.assertEqual(result_ids, {1, 6, 9, 12})
+        self.assertIn(1, result_ids)
+        self.assertIn(9, result_ids)
+        self.assertNotIn(5, result_ids)
+        self.assertNotIn(archived_cheap.pk, result_ids)
+        self.assertTrue(
+            all(
+                not item.archived and item.occasion_id == occasion.pk
+                for item in Bouquet.objects.filter(pk__in=result_ids)
+            )
+        )
+
+    def test_large_or_expensive_nonseasonal_for_occasion(self):
+        """Большие или дорогие для повода 3, но не сезонные."""
+        occasion = Occasion.objects.get(pk=3)
+        large_cheap = Bouquet.objects.create(
+            name="Большой недорогой",
+            occasion=occasion,
+            price="2000.00",
+            stems=14,
+            seasonal=False,
+            archived=False,
+        )
+        expensive_small = Bouquet.objects.create(
+            name="Маленький дорогой",
+            occasion=occasion,
+            price="5000.00",
+            stems=4,
+            seasonal=False,
+            archived=False,
+        )
+        seasonal_large = Bouquet.objects.create(
+            name="Сезонный большой дорогой",
+            occasion=occasion,
+            price="5000.00",
+            stems=15,
+            seasonal=True,
+            archived=False,
+        )
+
+        result_ids = set(
+            large_or_expensive_nonseasonal_for_occasion(
+                occasion.pk
+            ).values_list("id", flat=True)
+        )
+
+        self.assertEqual(result_ids, {10, large_cheap.pk, expensive_small.pk})
+        self.assertIn(10, result_ids)
+        self.assertNotIn(4, result_ids)
+        self.assertNotIn(seasonal_large.pk, result_ids)

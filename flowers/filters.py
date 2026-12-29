@@ -1,3 +1,5 @@
+"""Фильтры каталога букетов для параметров запроса."""
+
 import django_filters
 
 from .models import Bouquet

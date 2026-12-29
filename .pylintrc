@@ -1,0 +1,14 @@
+[MASTER]
+load-plugins=pylint_django
+django-settings-module=config.settings
+ignore=migrations
+jobs=1
+# ViewSet и Admin объединяют классы DRF, import-export и simple-history,
+# а внутренние Meta — исключительно настройки без публичных методов.
+disable=too-many-ancestors,too-few-public-methods
+
+[FORMAT]
+max-line-length=100
+
+[SIMILARITIES]
+min-similarity-lines=10

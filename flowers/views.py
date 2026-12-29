@@ -1,3 +1,5 @@
+"""ViewSet каталога букетов и личных заказов."""
+
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework import status
@@ -39,6 +41,7 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
     )
     def create_orders(self, request, pk=None):
         """Создаёт заказ текущего пользователя на букет из адреса."""
+        del pk
         bouquet = self.get_object()
         data = request.data.copy()
         data["bouquet"] = bouquet.pk

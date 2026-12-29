@@ -1,3 +1,5 @@
+"""Тесты API, админки, истории и выгрузки курсового проекта."""
+
 from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -20,6 +22,7 @@ class OrderApiTests(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
+        """Проверяет сценарий теста."""
         cls.occasion = Occasion.objects.create(name="День рождения")
         cls.bouquet = Bouquet.objects.create(
             name="Розовое утро",
@@ -40,6 +43,7 @@ class OrderApiTests(APITestCase):
         )
 
     def setUp(self):
+        """Проверяет сценарий теста."""
         self.client = APIClient()
 
     def test_valid_order_is_created_with_correct_owner(self):
@@ -165,6 +169,7 @@ class PublicCatalogTests(APITestCase):
     fixtures = ["demo.json"]
 
     def test_guest_reads_catalog_but_cannot_change_it(self):
+        """Проверяет чтение каталога гостем и запрет изменений."""
         client = APIClient()
 
         self.assertEqual(client.get("/api/bouquets/").status_code, 200)
@@ -189,9 +194,11 @@ class CatalogFeaturesTests(APITestCase):
     fixtures = ["demo.json"]
 
     def setUp(self):
+        """Проверяет сценарий теста."""
         self.client = APIClient()
 
     def test_pagination_is_stable_and_ids_are_unique(self):
+        """Проверяет страницы, уникальность id и сортировку."""
         first = self.client.get("/api/bouquets/").data
         second = self.client.get("/api/bouquets/?page=2").data
 
@@ -209,6 +216,7 @@ class CatalogFeaturesTests(APITestCase):
         self.assertEqual(pairs, sorted(pairs))
 
     def test_five_filters_combination_and_empty_result(self):
+        """Проверяет пять фильтров, комбинацию и пустой ответ."""
         expected_counts = {
             "occasion=1": 5,
             "price_max=3000": 7,
@@ -239,6 +247,7 @@ class CatalogFeaturesTests(APITestCase):
         self.assertEqual(empty.data["results"], [])
 
     def test_search_and_seasonal_action(self):
+        """Проверяет поиск по названию и действие seasonal."""
         search = self.client.get("/api/bouquets/?search=роз")
         self.assertEqual(search.status_code, 200)
         self.assertEqual(search.data["count"], 5)
@@ -266,6 +275,7 @@ class AdminConfigurationTests(APITestCase):
     fixtures = ["demo.json"]
 
     def setUp(self):
+        """Проверяет сценарий теста."""
         get_user_model().objects.create_superuser(
             username="admin",
             password="admin-password",
@@ -276,6 +286,7 @@ class AdminConfigurationTests(APITestCase):
         )
 
     def test_five_admin_settings_and_history(self):
+        """Проверяет пять настроек админки и историю цены."""
         changelist = self.client.get("/admin/flowers/bouquet/")
         self.assertEqual(changelist.status_code, 200)
         self.assertContains(changelist, "Количество заказов")
@@ -318,6 +329,7 @@ class AdminConfigurationTests(APITestCase):
         self.assertEqual(history_page.status_code, 200)
 
     def test_xlsx_export_filtered_and_empty(self):
+        """Проверяет обычный, отфильтрованный и пустой XLSX."""
         cases = [
             ("/admin/flowers/bouquet/export/", 12),
             ("/admin/flowers/bouquet/export/?occasion__id__exact=1", 5),
@@ -345,9 +357,10 @@ class AdminConfigurationTests(APITestCase):
                 )
                 for row in rows[1:]:
                     self.assertTrue(row[1])
-                    self.assertEqual(len(str(row[2]).split(".")[-1]), 2)
+                    self.assertEqual(len(str(row[2]).rsplit(".", maxsplit=1)[-1]), 2)
 
     def test_xlsx_two_work_scenarios(self):
+        """Проверяет состав и формат двух рабочих выгрузок."""
         cases = [
             (
                 "active_prices",
@@ -470,6 +483,7 @@ class ThreeBusinessRulesTests(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
+        """Проверяет сценарий теста."""
         cls.occasion = Occasion.objects.create(name="Проверка правил")
         cls.bouquet = Bouquet.objects.create(
             name="Обычный букет",
@@ -484,6 +498,7 @@ class ThreeBusinessRulesTests(APITestCase):
         )
 
     def setUp(self):
+        """Проверяет сценарий теста."""
         self.client = APIClient()
         self.client.force_authenticate(user=self.owner)
         self.baseline = Order.objects.create(
@@ -493,6 +508,7 @@ class ThreeBusinessRulesTests(APITestCase):
         )
 
     def assert_rule_pair(self, valid_payload, invalid_payload, error_key):
+        """Проверяет сценарий теста."""
         self.assertEqual(Order.objects.count(), 1)
 
         valid = self.client.post("/api/orders/", valid_payload, format="json")
@@ -513,6 +529,7 @@ class ThreeBusinessRulesTests(APITestCase):
         self.assertEqual(created.owner, self.owner)
 
     def test_rule_one_delivery_not_earlier_than_tomorrow(self):
+        """Проверяет границу доставки завтра/сегодня."""
         tomorrow = timezone.localdate() + timedelta(days=1)
         today = timezone.localdate()
 
@@ -529,6 +546,7 @@ class ThreeBusinessRulesTests(APITestCase):
         )
 
     def test_rule_two_bouquet_price_is_positive(self):
+        """Проверяет правило положительной цены букета."""
         tomorrow = timezone.localdate() + timedelta(days=1)
         zero_price_bouquet = Bouquet.objects.create(
             name="Букет с нулевой ценой",
@@ -551,6 +569,7 @@ class ThreeBusinessRulesTests(APITestCase):
         )
 
     def test_rule_three_archived_bouquet_cannot_be_ordered(self):
+        """Проверяет запрет заказа архивного букета."""
         tomorrow = timezone.localdate() + timedelta(days=1)
         archived_bouquet = Bouquet.objects.create(
             name="Архивный букет",
@@ -578,6 +597,7 @@ class AdditionalActionsTests(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
+        """Проверяет сценарий теста."""
         cls.occasion = Occasion.objects.create(name="Действия API")
         cls.bouquet = Bouquet.objects.create(
             name="Букет из URL",
@@ -604,6 +624,7 @@ class AdditionalActionsTests(APITestCase):
         )
 
     def routes(self):
+        """Проверяет сценарий теста."""
         return [
             (
                 "/api/orders/",
@@ -616,6 +637,7 @@ class AdditionalActionsTests(APITestCase):
         ]
 
     def test_both_creation_routes_require_auth_and_share_date_rule(self):
+        """Проверяет вход и общее правило даты на двух путях."""
         tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
         today = timezone.localdate().isoformat()
 
@@ -652,6 +674,7 @@ class AdditionalActionsTests(APITestCase):
                 self.assertEqual(valid.data["bouquet"], self.bouquet.pk)
 
     def test_both_creation_routes_share_price_and_archive_rules(self):
+        """Проверяет общие правила цены и архива на двух путях."""
         tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
         zero_price = Bouquet.objects.create(
             name="Нулевая цена в действии",
@@ -694,6 +717,7 @@ class AdditionalActionsTests(APITestCase):
                     self.assertEqual(Order.objects.count(), 0)
 
     def test_create_orders_uses_bouquet_from_url_and_ignores_owner(self):
+        """Проверяет букет из URL и игнор чужого owner."""
         self.client.force_authenticate(user=self.user)
         tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
         url = f"/api/bouquets/{self.bouquet.pk}/create-orders/"

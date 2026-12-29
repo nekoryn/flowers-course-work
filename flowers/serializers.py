@@ -1,3 +1,5 @@
+"""Сериализаторы каталога и заказов с бизнес-правилами."""
+
 from datetime import timedelta
 
 from django.utils import timezone
@@ -32,6 +34,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = ["id", "bouquet", "owner", "delivery_date"]
 
     def validate_bouquet(self, value):
+        """Проверяет положительную цену букета и отсутствие архива."""
         if value.price <= 0:
             raise serializers.ValidationError(
                 "Цена букета должна быть положительной."
@@ -43,6 +46,7 @@ class OrderSerializer(serializers.ModelSerializer):
         return value
 
     def validate_delivery_date(self, value):
+        """Не разрешает доставку раньше завтрашнего дня."""
         earliest_date = timezone.localdate() + timedelta(days=1)
         if value < earliest_date:
             raise serializers.ValidationError(

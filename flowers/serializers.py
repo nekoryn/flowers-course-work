@@ -31,6 +31,17 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ["id", "bouquet", "owner", "delivery_date"]
 
+    def validate_bouquet(self, value):
+        if value.price <= 0:
+            raise serializers.ValidationError(
+                "Цена букета должна быть положительной."
+            )
+        if value.archived:
+            raise serializers.ValidationError(
+                "Нельзя заказать архивный букет."
+            )
+        return value
+
     def validate_delivery_date(self, value):
         earliest_date = timezone.localdate() + timedelta(days=1)
         if value < earliest_date:

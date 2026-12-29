@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from openpyxl import load_workbook
 from rest_framework.test import APIClient, APITestCase
 
@@ -420,3 +421,111 @@ class QQueriesTests(APITestCase):
         self.assertIn(10, result_ids)
         self.assertNotIn(4, result_ids)
         self.assertNotIn(seasonal_large.pk, result_ids)
+
+
+class ThreeBusinessRulesTests(APITestCase):
+    """Проверяет три правила на валидной и ошибочной паре запросов."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.occasion = Occasion.objects.create(name="Проверка правил")
+        cls.bouquet = Bouquet.objects.create(
+            name="Обычный букет",
+            occasion=cls.occasion,
+            price="2500.00",
+            stems=9,
+            archived=False,
+        )
+        cls.owner = get_user_model().objects.create_user(
+            username="buyer",
+            password="password123",
+        )
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.owner)
+        self.baseline = Order.objects.create(
+            bouquet=self.bouquet,
+            owner=self.owner,
+            delivery_date=date(2035, 5, 20),
+        )
+
+    def assert_rule_pair(self, valid_payload, invalid_payload, error_key):
+        self.assertEqual(Order.objects.count(), 1)
+
+        valid = self.client.post("/api/orders/", valid_payload, format="json")
+        self.assertEqual(valid.status_code, 201)
+        self.assertEqual(Order.objects.count(), 2)
+
+        invalid = self.client.post(
+            "/api/orders/", invalid_payload, format="json"
+        )
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn(error_key, invalid.data)
+        self.assertTrue(invalid.data[error_key])
+
+        self.assertEqual(Order.objects.count(), 2)
+        self.baseline.refresh_from_db()
+        self.assertEqual(self.baseline.delivery_date, date(2035, 5, 20))
+        created = Order.objects.get(pk=valid.data["id"])
+        self.assertEqual(created.owner, self.owner)
+
+    def test_rule_one_delivery_not_earlier_than_tomorrow(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        today = timezone.localdate()
+
+        self.assert_rule_pair(
+            {
+                "bouquet": self.bouquet.pk,
+                "delivery_date": tomorrow.isoformat(),
+            },
+            {
+                "bouquet": self.bouquet.pk,
+                "delivery_date": today.isoformat(),
+            },
+            "delivery_date",
+        )
+
+    def test_rule_two_bouquet_price_is_positive(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        zero_price_bouquet = Bouquet.objects.create(
+            name="Букет с нулевой ценой",
+            occasion=self.occasion,
+            price="0.00",
+            stems=7,
+            archived=False,
+        )
+
+        self.assert_rule_pair(
+            {
+                "bouquet": self.bouquet.pk,
+                "delivery_date": tomorrow.isoformat(),
+            },
+            {
+                "bouquet": zero_price_bouquet.pk,
+                "delivery_date": tomorrow.isoformat(),
+            },
+            "bouquet",
+        )
+
+    def test_rule_three_archived_bouquet_cannot_be_ordered(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        archived_bouquet = Bouquet.objects.create(
+            name="Архивный букет",
+            occasion=self.occasion,
+            price="2700.00",
+            stems=7,
+            archived=True,
+        )
+
+        self.assert_rule_pair(
+            {
+                "bouquet": self.bouquet.pk,
+                "delivery_date": tomorrow.isoformat(),
+            },
+            {
+                "bouquet": archived_bouquet.pk,
+                "delivery_date": tomorrow.isoformat(),
+            },
+            "bouquet",
+        )

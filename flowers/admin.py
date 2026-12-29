@@ -24,14 +24,6 @@ class BouquetResource(resources.ModelResource):
         fields = ("id", "occasion", "price")
         export_order = ("id", "occasion", "price")
 
-    def get_export_queryset(self, request):
-        return (
-            super()
-            .get_export_queryset(request)
-            .select_related("occasion")
-            .order_by("id")
-        )
-
     def dehydrate_occasion(self, bouquet):
         return bouquet.occasion.name
 
@@ -66,6 +58,15 @@ class BouquetAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
         ("Основные сведения", {"fields": ["name", "occasion", "price"]}),
         ("Характеристики", {"fields": ["stems", "seasonal", "archived"]}),
     ]
+
+    def get_export_queryset(self, request):
+        """Оставляет поиск и фильтры админки, добавляя связанные поводы и порядок."""
+        return (
+            super()
+            .get_export_queryset(request)
+            .select_related("occasion")
+            .order_by("id")
+        )
 
     @admin.display(description="Количество заказов")
     def order_count(self, bouquet):

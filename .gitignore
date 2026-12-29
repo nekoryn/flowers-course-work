@@ -22,3 +22,9 @@ postgres_data/
 
 # Системные файлы
 .DS_Store
+
+# Локальные материалы
+DEFENSE.md
+*.pdf
+
+

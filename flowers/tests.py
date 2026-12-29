@@ -1,7 +1,10 @@
 from datetime import date
+from decimal import Decimal
+from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from openpyxl import load_workbook
 from rest_framework.test import APIClient, APITestCase
 
 from .models import Bouquet, Occasion, Order
@@ -60,7 +63,7 @@ class OrderApiTests(APITestCase):
         self.assertEqual(order.delivery_date, date(2031, 1, 1))
 
     def test_same_day_delivery_is_rejected_and_database_is_unchanged(self):
-        """Заказ на сегодня возвращает 400, а прежний заказ не меняется."""
+        """Доставка на сегодня возвращает 400, а прежний заказ не меняется."""
         self.client.force_authenticate(user=self.anna)
 
         with patch(
@@ -127,3 +130,214 @@ class OrderApiTests(APITestCase):
         self.assertEqual(len(response.data["results"]), 1)
         self.assertEqual(response.data["results"][0]["id"], anna_order.pk)
         self.assertEqual(Order.objects.count(), 2)
+
+    def test_user_can_delete_only_own_order(self):
+        """Свой заказ удаляется с 204, чужой остаётся в базе."""
+        anna_order = Order.objects.create(
+            bouquet=self.bouquet,
+            owner=self.anna,
+            delivery_date=date(2031, 1, 1),
+        )
+        boris_order = Order.objects.create(
+            bouquet=self.bouquet,
+            owner=self.boris,
+            delivery_date=date(2031, 1, 1),
+        )
+        self.client.force_authenticate(user=self.anna)
+
+        foreign_delete = self.client.delete(f"/api/orders/{boris_order.pk}/")
+        own_delete = self.client.delete(f"/api/orders/{anna_order.pk}/")
+
+        self.assertEqual(foreign_delete.status_code, 404)
+        self.assertEqual(own_delete.status_code, 204)
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertTrue(Order.objects.filter(pk=boris_order.pk).exists())
+
+
+class PublicCatalogTests(APITestCase):
+    """Проверяет публичность чтения каталога и недоступность его изменения."""
+
+    fixtures = ["demo.json"]
+
+    def test_guest_reads_catalog_but_cannot_change_it(self):
+        client = APIClient()
+
+        self.assertEqual(client.get("/api/bouquets/").status_code, 200)
+        self.assertEqual(client.get("/api/bouquets/1/").status_code, 200)
+        self.assertEqual(client.get("/api/bouquets/999/").status_code, 404)
+        self.assertEqual(client.post("/api/bouquets/", {}).status_code, 405)
+        self.assertEqual(client.get("/api/orders/").status_code, 403)
+        self.assertEqual(
+            client.post(
+                "/api/orders/",
+                {"bouquet": 1, "delivery_date": "2031-01-01"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(Order.objects.count(), 0)
+
+
+class CatalogFeaturesTests(APITestCase):
+    """Проверяет пагинацию, пять фильтров, поиск и действие seasonal."""
+
+    fixtures = ["demo.json"]
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_pagination_is_stable_and_ids_are_unique(self):
+        first = self.client.get("/api/bouquets/").data
+        second = self.client.get("/api/bouquets/?page=2").data
+
+        self.assertEqual((first["count"], len(first["results"])), (12, 10))
+        self.assertEqual(len(second["results"]), 2)
+        items = first["results"] + second["results"]
+        self.assertEqual(len({item["id"] for item in items}), 12)
+        duplicate_name_ids = {
+            item["id"]
+            for item in items
+            if item["name"] == "Весенние розы"
+        }
+        self.assertEqual(duplicate_name_ids, {2, 8})
+        pairs = [(item["name"], item["id"]) for item in items]
+        self.assertEqual(pairs, sorted(pairs))
+
+    def test_five_filters_combination_and_empty_result(self):
+        expected_counts = {
+            "occasion=1": 5,
+            "price_max=3000": 7,
+            "min_stems=7": 10,
+            "seasonal=true": 6,
+            "archived=false": 11,
+            "seasonal=true&archived=false": 6,
+        }
+
+        for query, expected_count in expected_counts.items():
+            with self.subTest(query=query):
+                response = self.client.get(f"/api/bouquets/?{query}")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data["count"], expected_count)
+                self.assertEqual(
+                    len(response.data["results"]),
+                    min(expected_count, 10),
+                )
+
+        second_page = self.client.get(
+            "/api/bouquets/?archived=false&page=2"
+        ).data
+        self.assertEqual(len(second_page["results"]), 1)
+
+        empty = self.client.get("/api/bouquets/?price_max=100")
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.data["count"], 0)
+        self.assertEqual(empty.data["results"], [])
+
+    def test_search_and_seasonal_action(self):
+        search = self.client.get("/api/bouquets/?search=роз")
+        self.assertEqual(search.status_code, 200)
+        self.assertEqual(search.data["count"], 5)
+        self.assertTrue(
+            all(
+                "роз" in item["name"].lower()
+                for item in search.data["results"]
+            )
+        )
+
+        seasonal = self.client.get("/api/bouquets/seasonal/")
+        self.assertEqual(seasonal.status_code, 200)
+        self.assertEqual(seasonal.data["count"], 6)
+        self.assertTrue(
+            all(
+                item["seasonal"] and not item["archived"]
+                for item in seasonal.data["results"]
+            )
+        )
+
+
+class AdminConfigurationTests(APITestCase):
+    """Проверяет рабочие сценарии админки, историю и XLSX-выгрузку."""
+
+    fixtures = ["demo.json"]
+
+    def setUp(self):
+        get_user_model().objects.create_superuser(
+            username="admin",
+            password="admin-password",
+        )
+        self.client = APIClient()
+        self.assertTrue(
+            self.client.login(username="admin", password="admin-password")
+        )
+
+    def test_five_admin_settings_and_history(self):
+        changelist = self.client.get("/admin/flowers/bouquet/")
+        self.assertEqual(changelist.status_code, 200)
+        self.assertContains(changelist, "Количество заказов")
+
+        search = self.client.get("/admin/flowers/bouquet/?q=роз")
+        self.assertEqual(search.status_code, 200)
+        self.assertEqual(search.context["cl"].result_count, 5)
+
+        filtered = self.client.get(
+            "/admin/flowers/bouquet/?occasion__id__exact=1"
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.context["cl"].result_count, 5)
+
+        bouquet = Bouquet.objects.create(
+            name="Проверка истории",
+            occasion_id=1,
+            price="2600.00",
+            stems=7,
+        )
+        bouquet.price = "2800.00"
+        bouquet.save()
+
+        detail = self.client.get(
+            f"/admin/flowers/bouquet/{bouquet.pk}/change/"
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Основные сведения")
+        self.assertContains(detail, "Характеристики")
+        self.assertEqual(len(detail.context["inline_admin_formsets"]), 1)
+
+        self.assertEqual(bouquet.history.count(), 2)
+        self.assertEqual(
+            [record.price for record in bouquet.history.all()],
+            [Decimal("2800.00"), Decimal("2600.00")],
+        )
+        history_page = self.client.get(
+            f"/admin/flowers/bouquet/{bouquet.pk}/history/"
+        )
+        self.assertEqual(history_page.status_code, 200)
+
+    def test_xlsx_export_filtered_and_empty(self):
+        cases = [
+            ("/admin/flowers/bouquet/export/", 12),
+            ("/admin/flowers/bouquet/export/?occasion__id__exact=1", 5),
+            ("/admin/flowers/bouquet/export/?occasion__id__exact=9999", 0),
+        ]
+
+        for url, expected_rows in cases:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    ".xlsx",
+                    response.headers.get("Content-Disposition", ""),
+                )
+                workbook = load_workbook(
+                    BytesIO(response.content),
+                    read_only=True,
+                )
+                rows = list(workbook.active.iter_rows(values_only=True))
+                self.assertEqual(rows[0], ("id", "occasion", "price"))
+                self.assertEqual(len(rows) - 1, expected_rows)
+                self.assertEqual(
+                    [row[0] for row in rows[1:]],
+                    sorted(row[0] for row in rows[1:]),
+                )
+                for row in rows[1:]:
+                    self.assertTrue(row[1])
+                    self.assertEqual(len(str(row[2]).split(".")[-1]), 2)

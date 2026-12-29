@@ -529,3 +529,146 @@ class ThreeBusinessRulesTests(APITestCase):
             },
             "bouquet",
         )
+
+
+class AdditionalActionsTests(APITestCase):
+    """Проверяет два @action и общую валидацию двух способов заказа."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.occasion = Occasion.objects.create(name="Действия API")
+        cls.bouquet = Bouquet.objects.create(
+            name="Букет из URL",
+            occasion=cls.occasion,
+            price="2500.00",
+            stems=9,
+            seasonal=True,
+            archived=False,
+        )
+        cls.other_bouquet = Bouquet.objects.create(
+            name="Другой букет",
+            occasion=cls.occasion,
+            price="2700.00",
+            stems=7,
+            archived=False,
+        )
+        cls.user = get_user_model().objects.create_user(
+            username="action_user",
+            password="password123",
+        )
+        cls.other_user = get_user_model().objects.create_user(
+            username="other_action_user",
+            password="password123",
+        )
+
+    def routes(self):
+        return [
+            (
+                "/api/orders/",
+                {"bouquet": self.bouquet.pk},
+            ),
+            (
+                f"/api/bouquets/{self.bouquet.pk}/create-orders/",
+                {},
+            ),
+        ]
+
+    def test_both_creation_routes_require_auth_and_share_date_rule(self):
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        today = timezone.localdate().isoformat()
+
+        for url, base_payload in self.routes():
+            with self.subTest(url=url):
+                initial_count = Order.objects.count()
+                anonymous = APIClient()
+                rejected = anonymous.post(
+                    url,
+                    {**base_payload, "delivery_date": tomorrow},
+                    format="json",
+                )
+                self.assertEqual(rejected.status_code, 403)
+                self.assertEqual(Order.objects.count(), initial_count)
+
+                self.client.force_authenticate(user=self.user)
+                invalid = self.client.post(
+                    url,
+                    {**base_payload, "delivery_date": today},
+                    format="json",
+                )
+                self.assertEqual(invalid.status_code, 400)
+                self.assertIn("delivery_date", invalid.data)
+                self.assertEqual(Order.objects.count(), initial_count)
+
+                valid = self.client.post(
+                    url,
+                    {**base_payload, "delivery_date": tomorrow},
+                    format="json",
+                )
+                self.assertEqual(valid.status_code, 201)
+                self.assertEqual(Order.objects.count(), initial_count + 1)
+                self.assertEqual(valid.data["owner"], self.user.pk)
+                self.assertEqual(valid.data["bouquet"], self.bouquet.pk)
+
+    def test_both_creation_routes_share_price_and_archive_rules(self):
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        zero_price = Bouquet.objects.create(
+            name="Нулевая цена в действии",
+            occasion=self.occasion,
+            price="0.00",
+            stems=5,
+            archived=False,
+        )
+        archived = Bouquet.objects.create(
+            name="Архив в действии",
+            occasion=self.occasion,
+            price="2500.00",
+            stems=5,
+            archived=True,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        for invalid_bouquet in (zero_price, archived):
+            cases = [
+                (
+                    "/api/orders/",
+                    {"bouquet": invalid_bouquet.pk},
+                ),
+                (
+                    f"/api/bouquets/{invalid_bouquet.pk}/create-orders/",
+                    {},
+                ),
+            ]
+            for url, payload in cases:
+                with self.subTest(
+                    url=url, invalid_bouquet=invalid_bouquet.pk
+                ):
+                    response = self.client.post(
+                        url,
+                        {**payload, "delivery_date": tomorrow},
+                        format="json",
+                    )
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn("bouquet", response.data)
+                    self.assertEqual(Order.objects.count(), 0)
+
+    def test_create_orders_uses_bouquet_from_url_and_ignores_owner(self):
+        self.client.force_authenticate(user=self.user)
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        url = f"/api/bouquets/{self.bouquet.pk}/create-orders/"
+
+        response = self.client.post(
+            url,
+            {
+                "bouquet": self.other_bouquet.pk,
+                "owner": self.other_user.pk,
+                "delivery_date": tomorrow,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["bouquet"], self.bouquet.pk)
+        self.assertEqual(response.data["owner"], self.user.pk)
+        order = Order.objects.get()
+        self.assertEqual(order.bouquet, self.bouquet)
+        self.assertEqual(order.owner, self.user)

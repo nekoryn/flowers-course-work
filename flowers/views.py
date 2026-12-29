@@ -1,5 +1,6 @@
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
+from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -29,6 +30,25 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
 
         serializer = self.get_serializer(bouquets, many=True)
         return Response(serializer.data)
+
+    @action(
+        methods=["post"],
+        detail=True,
+        url_path="create-orders",
+        permission_classes=[IsAuthenticated],
+    )
+    def create_orders(self, request, pk=None):
+        """Создаёт заказ текущего пользователя на букет из адреса."""
+        bouquet = self.get_object()
+        data = request.data.copy()
+        data["bouquet"] = bouquet.pk
+        serializer = OrderSerializer(
+            data=data,
+            context=self.get_serializer_context(),
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save(owner=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class OrderViewSet(

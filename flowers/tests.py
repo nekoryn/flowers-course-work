@@ -651,6 +651,8 @@ class AdditionalActionsTests(APITestCase):
                     format="json",
                 )
                 self.assertEqual(rejected.status_code, 403)
+                anonymous_form = anonymous.get(url)
+                self.assertEqual(anonymous_form.status_code, 403)
                 self.assertEqual(Order.objects.count(), initial_count)
 
                 self.client.force_authenticate(user=self.user)
@@ -738,6 +740,24 @@ class AdditionalActionsTests(APITestCase):
         order = Order.objects.get()
         self.assertEqual(order.bouquet, self.bouquet)
         self.assertEqual(order.owner, self.user)
+
+    def test_create_orders_html_form_requires_only_delivery_date(self):
+        """HTML-форма действия не требует полей букета."""
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(
+            f"/api/bouquets/{self.bouquet.pk}/create-orders/",
+            HTTP_ACCEPT="text/html",
+        )
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("create-orders", content)
+        self.assertIn('name="delivery_date"', content)
+        self.assertNotIn('name="name"', content)
+        self.assertNotIn('name="occasion"', content)
+        self.assertNotIn('name="price"', content)
+        self.assertNotIn('name="stems"', content)
 
 
 class FilteringMethodsTests(APITestCase):

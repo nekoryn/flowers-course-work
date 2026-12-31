@@ -55,7 +55,7 @@
     ├── models.py                  # Occasion, Bouquet и Order
     ├── queries.py                 # Два сложных Q-запроса для пункта 11
     ├── serializers.py             # JSON и три бизнес-правила заказа
-    ├── tests.py                   # 24 теста API, админки, экспорта и правил
+    ├── tests.py                   # 25 теста API, админки, экспорта и правил
     ├── urls.py                    # DefaultRouter для API
     ├── views.py                   # ViewSet и дополнительные @action
     ├── fixtures/
@@ -272,7 +272,7 @@ GET /api/bouquets/seasonal/ HTTP/1.1
 
 Возвращает 6 сезонных букетов вне архива.
 
-Действие создания заказа над конкретным букетом (`@action(methods=["post"], detail=True, url_path="create-orders", permission_classes=[IsAuthenticated])`):
+Действие создания заказа над конкретным букетом (`@action(methods=["get", "post"], detail=True, url_path="create-orders", permission_classes=[IsAuthenticated])`):
 
 ```http
 POST /api/bouquets/1/create-orders/ HTTP/1.1
@@ -283,7 +283,7 @@ Content-Type: application/json
 }
 ```
 
-Букет берётся из адреса, владелец — из `request.user`. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа `403`, при нарушении любого правила — `400` без записи в БД.
+Букет берётся из адреса, владелец — из `request.user`. В браузере под вошедшим пользователем адрес `http://127.0.0.1:8000/api/bouquets/1/create-orders/` можно открыть напрямую: GET показывает HTML-форму только с полем `delivery_date` (уже заполнена завтрашней датой), а отправка формы выполняет POST. Поля названия букета, цены и стеблей в этой форме не требуются. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа `403`, при нарушении любого правила — `400` без записи в БД.
 
 
 ### 5.6. Четыре способа фильтрации записей (пункт 17)
@@ -346,7 +346,7 @@ docker compose exec web python manage.py test
 Ожидаемый результат на текущем наборе:
 
 ```text
-Ran 24 tests
+Ran 25 tests
 OK
 ```
 

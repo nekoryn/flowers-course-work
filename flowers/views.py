@@ -1,6 +1,9 @@
 """ViewSet каталога букетов и личных заказов."""
 
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+
+from django.utils import timezone
 
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -9,7 +12,11 @@ from rest_framework.response import Response
 
 from .filters import BouquetFilter
 from .models import Bouquet, Order
-from .serializers import BouquetSerializer, OrderSerializer
+from .serializers import (
+    BouquetSerializer,
+    CreateOrderFromBouquetSerializer,
+    OrderSerializer,
+)
 
 
 class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
@@ -20,6 +27,12 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     filterset_class = BouquetFilter
     search_fields = ["name"]
+
+    def get_serializer_class(self):
+        """Для HTML-формы create_orders оставляет только дату доставки."""
+        if self.action == "create_orders":
+            return CreateOrderFromBouquetSerializer
+        return super().get_serializer_class()
 
     @action(methods=["get"], detail=False)
     def seasonal(self, request):
@@ -72,15 +85,18 @@ class BouquetViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     @action(
-        methods=["post"],
+        methods=["get", "post"],
         detail=True,
         url_path="create-orders",
         permission_classes=[IsAuthenticated],
     )
     def create_orders(self, request, pk=None):
-        """Создаёт заказ текущего пользователя на букет из адреса."""
+        """Показывает форму или создаёт заказ на букет из адреса."""
         del pk
         bouquet = self.get_object()
+        if request.method == "GET":
+            tomorrow = timezone.localdate() + timedelta(days=1)
+            return Response({"delivery_date": tomorrow.isoformat()})
         data = request.data.copy()
         data["bouquet"] = bouquet.pk
         serializer = OrderSerializer(

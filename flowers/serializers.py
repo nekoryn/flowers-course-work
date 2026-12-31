@@ -53,3 +53,10 @@ class OrderSerializer(serializers.ModelSerializer):
                 "Доставка возможна начиная с завтрашнего дня."
             )
         return value
+
+
+class CreateOrderFromBouquetSerializer(OrderSerializer):
+    """Поля HTML-формы заказа через действие над букетом."""
+
+    class Meta(OrderSerializer.Meta):
+        fields = ["delivery_date"]

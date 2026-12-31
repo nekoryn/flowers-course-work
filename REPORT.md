@@ -85,21 +85,21 @@ User     1 ─── (0..N) Order         (у покупателя 0..N зака
 **Как повторить.** Загрузить `demo`, открыть без входа:
 
 ```http
-GET /api/bouquets/
+GET /api/bouquets/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/1/
+GET /api/bouquets/1/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/999/
+GET /api/bouquets/999/ HTTP/1.1
 ```
 
 Затем войти через `/api-auth/login/` под `anna` (`password123`) и выполнить:
 
 ```http
-POST /api/orders/
+POST /api/orders/ HTTP/1.1
 Content-Type: application/json
 
 {"bouquet": 1, "delivery_date": "ДАТА_ЗАВТРА_ГГГГ-ММ-ДД"}
@@ -149,11 +149,11 @@ Content-Type: application/json
 **Как повторить.** Загрузить `demo.json` (12 букетов) и выполнить:
 
 ```http
-GET /api/bouquets/
+GET /api/bouquets/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?page=2
+GET /api/bouquets/?page=2 HTTP/1.1
 ```
 
 **Результат проверки.** В ответе есть `count`, `next`, `previous`, `results`. Общее `count` равно `12`; на первой странице 10 объектов, на второй — 2. Все 12 `id` различны. Два букета с одинаковым названием `«Весенние розы»` имеют разные `id` — `2` и `8` — и оба присутствуют в полной пагинированной выдаче ровно один раз. Порядок пар `(name, id)` соответствует сортировке. Тест проходит.
@@ -182,31 +182,31 @@ GET /api/bouquets/?page=2
 **Как повторить.** После `loaddata demo` выполнить:
 
 ```http
-GET /api/bouquets/?occasion=1
+GET /api/bouquets/?occasion=1 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?price_max=3000
+GET /api/bouquets/?price_max=3000 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?min_stems=7
+GET /api/bouquets/?min_stems=7 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?seasonal=true
+GET /api/bouquets/?seasonal=true HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?archived=false
+GET /api/bouquets/?archived=false HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?seasonal=true&archived=false
+GET /api/bouquets/?seasonal=true&archived=false HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?price_max=100
+GET /api/bouquets/?price_max=100 HTTP/1.1
 ```
 
 Для просмотра одиннадцатого результата фильтра `archived=false` также открыть `?archived=false&page=2`.
@@ -228,7 +228,7 @@ GET /api/bouquets/?price_max=100
 **Как повторить.** На демонстрационных данных, где есть и подходящие, и неподходящие названия, выполнить:
 
 ```http
-GET /api/bouquets/?search=роз
+GET /api/bouquets/?search=роз HTTP/1.1
 ```
 
 **Результат проверки.** Сервер возвращает `200` и `count = 5`. В выдачу попадают `«Розовое утро»`, `«Весенние розы»` (две разные записи), `«Розовая мечта»` и `«Свадебные розы»`. Все названия в `results` содержат фрагмент `«роз»` без учёта регистра; букеты вроде `«Солнечный день»` не попадают в ответ. Тест проходит.
@@ -248,7 +248,7 @@ GET /api/bouquets/?search=роз
 **Как повторить.** Открыть без входа:
 
 ```http
-GET /api/bouquets/seasonal/
+GET /api/bouquets/seasonal/ HTTP/1.1
 ```
 
 **Результат проверки.** Сервер возвращает `200`, `count = 6` и шесть записей с `seasonal = true`, `archived = false`. Несезонные букеты в ответ не попадают; архивные также исключены условием `.filter(seasonal=True, archived=False)`. Ответ пагинирован и имеет те же поля, что обычный список. Тест проходит.
@@ -530,7 +530,7 @@ python manage.py test flowers.tests.ThreeBusinessRulesTests
 1. Войти как `anna` и выполнить:
 
    ```http
-POST /api/bouquets/7/create-orders/
+POST /api/bouquets/7/create-orders/ HTTP/1.1
    Content-Type: application/json
 
    {"delivery_date": "ДАТА_ЗАВТРА"}

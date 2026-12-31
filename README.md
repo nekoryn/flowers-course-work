@@ -156,23 +156,23 @@ docker compose down -v
 ### 5.1. Публичный каталог
 
 ```http
-GET /api/bouquets/
+GET /api/bouquets/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/1/
+GET /api/bouquets/1/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/999/
+GET /api/bouquets/999/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?page=2
+GET /api/bouquets/?page=2 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/seasonal/
+GET /api/bouquets/seasonal/ HTTP/1.1
 ```
 
 - список и существующая карточка без входа возвращают `200`;
@@ -183,31 +183,31 @@ GET /api/bouquets/seasonal/
 ### 5.2. Пять фильтров FilterSet
 
 ```http
-GET /api/bouquets/?occasion=1
+GET /api/bouquets/?occasion=1 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?price_max=3000
+GET /api/bouquets/?price_max=3000 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?min_stems=7
+GET /api/bouquets/?min_stems=7 HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?seasonal=true
+GET /api/bouquets/?seasonal=true HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?archived=false
+GET /api/bouquets/?archived=false HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?seasonal=true&archived=false
+GET /api/bouquets/?seasonal=true&archived=false HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/?price_max=100
+GET /api/bouquets/?price_max=100 HTTP/1.1
 ```
 
 На чистой фикстуре ожидаются значения `count`: **5, 7, 10, 6, 11, 6, 0** соответственно. При `archived=false` на первой странице 10 объектов, а одиннадцатый находится на `?archived=false&page=2`. При отсутствии совпадений возвращаются `200`, `count=0` и `results=[]`.
@@ -215,7 +215,7 @@ GET /api/bouquets/?price_max=100
 Поиск:
 
 ```http
-GET /api/bouquets/?search=роз
+GET /api/bouquets/?search=роз HTTP/1.1
 ```
 
 На демоданных находится 5 букетов, в названиях которых есть фрагмент «роз».
@@ -223,11 +223,11 @@ GET /api/bouquets/?search=роз
 ### 5.3. Дополнительные GET-фильтры пункта 17
 
 ```http
-GET /api/bouquets/occasion/3/
+GET /api/bouquets/occasion/3/ HTTP/1.1
 ```
 
 ```http
-GET /api/bouquets/price-lte/?price_max=3000
+GET /api/bouquets/price-lte/?price_max=3000 HTTP/1.1
 ```
 
 - `/occasion/3/` фильтрует по именованному параметру пути `occasion_id`: на фикстуре 4 букета;
@@ -239,7 +239,7 @@ GET /api/bouquets/price-lte/?price_max=3000
 2. Отправьте запрос через HTML-форму DRF или API-клиент:
 
 ```http
-POST /api/orders/
+POST /api/orders/ HTTP/1.1
 Content-Type: application/json
 
 {
@@ -253,7 +253,7 @@ Content-Type: application/json
 Чтобы проверить `DELETE`, нужен HTTP-клиент, поддерживающий метод DELETE (или `fetch` в консоли браузера с `X-CSRFToken`):
 
 ```http
-DELETE /api/orders/{id_своего_заказа}/
+DELETE /api/orders/{id_своего_заказа}/ HTTP/1.1
 ```
 
 Удаление своего заказа возвращает `204`, повторное удаление или чужой заказ — `404`. Вставка этого адреса просто в адресную строку браузера отправляет `GET`, а не `DELETE`.
@@ -265,7 +265,7 @@ DELETE /api/orders/{id_своего_заказа}/
 Коллекционное действие без входа:
 
 ```http
-GET /api/bouquets/seasonal/
+GET /api/bouquets/seasonal/ HTTP/1.1
 ```
 
 Возвращает 6 сезонных букетов вне архива.
@@ -273,7 +273,7 @@ GET /api/bouquets/seasonal/
 Действие создания заказа над конкретным букетом, требующее входа:
 
 ```http
-POST /api/bouquets/1/create-orders/
+POST /api/bouquets/1/create-orders/ HTTP/1.1
 Content-Type: application/json
 
 {

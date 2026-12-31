@@ -157,9 +157,21 @@ docker compose down -v
 
 ```http
 GET /api/bouquets/
+```
+
+```http
 GET /api/bouquets/1/
+```
+
+```http
 GET /api/bouquets/999/
+```
+
+```http
 GET /api/bouquets/?page=2
+```
+
+```http
 GET /api/bouquets/seasonal/
 ```
 
@@ -172,11 +184,29 @@ GET /api/bouquets/seasonal/
 
 ```http
 GET /api/bouquets/?occasion=1
+```
+
+```http
 GET /api/bouquets/?price_max=3000
+```
+
+```http
 GET /api/bouquets/?min_stems=7
+```
+
+```http
 GET /api/bouquets/?seasonal=true
+```
+
+```http
 GET /api/bouquets/?archived=false
+```
+
+```http
 GET /api/bouquets/?seasonal=true&archived=false
+```
+
+```http
 GET /api/bouquets/?price_max=100
 ```
 
@@ -194,6 +224,9 @@ GET /api/bouquets/?search=роз
 
 ```http
 GET /api/bouquets/occasion/3/
+```
+
+```http
 GET /api/bouquets/price-lte/?price_max=3000
 ```
 

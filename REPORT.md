@@ -86,7 +86,13 @@ User     1 ─── (0..N) Order         (у покупателя 0..N зака
 
 ```http
 GET /api/bouquets/
+```
+
+```http
 GET /api/bouquets/1/
+```
+
+```http
 GET /api/bouquets/999/
 ```
 
@@ -144,6 +150,9 @@ Content-Type: application/json
 
 ```http
 GET /api/bouquets/
+```
+
+```http
 GET /api/bouquets/?page=2
 ```
 
@@ -174,11 +183,29 @@ GET /api/bouquets/?page=2
 
 ```http
 GET /api/bouquets/?occasion=1
+```
+
+```http
 GET /api/bouquets/?price_max=3000
+```
+
+```http
 GET /api/bouquets/?min_stems=7
+```
+
+```http
 GET /api/bouquets/?seasonal=true
+```
+
+```http
 GET /api/bouquets/?archived=false
+```
+
+```http
 GET /api/bouquets/?seasonal=true&archived=false
+```
+
+```http
 GET /api/bouquets/?price_max=100
 ```
 
@@ -503,11 +530,11 @@ python manage.py test flowers.tests.ThreeBusinessRulesTests
 1. Войти как `anna` и выполнить:
 
    ```http
-   POST /api/bouquets/7/create-orders/
+POST /api/bouquets/7/create-orders/
    Content-Type: application/json
 
    {"delivery_date": "ДАТА_ЗАВТРА"}
-   ```
+```
 
    В ответе ожидаются `id` заказа, `"bouquet": 7`, `owner` = id Анны и та же дата. В БД можно найти `Order.objects.get(pk=id_из_ответа)` и проверить связи `order.bouquet_id == 7` и `order.owner == anna`.
 2. Запустить автоматические проверки:

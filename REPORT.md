@@ -6,7 +6,7 @@
 - **Тип приложения:** серверная часть REST API на Django и Django REST Framework
 - **Репозиторий:** <https://github.com/nekoryn/flowers-course-work>
 
-> Пункты 1–17 и этот отчёт проверены 29 декабря 2026 года. Использовались Python 3.13.9, Django 5.2.20, DRF 3.16.1, PostgreSQL и Docker. Автотесты запускались на отдельных тестовых базах `test_flowers`; дополнительно проект поднимался с нуля на чистых базах локально и в полном Docker-контуре. Команды повторения приведены в `README.md` и в каждом пункте ниже.
+> Пункты 1–17 и этот отчёт проверены 29 декабря 2026 года. Использовались Python 3.13.9, Django 5.2.20, DRF 3.16.1, PostgreSQL и Docker. Автотесты запускались на отдельных тестовых базах `test_flowers`; дополнительно проект поднимался с нуля на чистых базах локально и в полном Docker-контуре. Команды повторения приведены в `README.md` и в каждом пункте ниже. Если сервер работает в Docker, команду `python manage.py ...` можно запускать из терминала как `docker compose exec -T web python manage.py ...`.
 
 ## 1. Предметная область
 
@@ -67,14 +67,14 @@ User     1 ─── (0..N) Order         (у покупателя 0..N зака
 
 ### Пункт 1. Модели, сериализаторы и API
 
-**Что реализовано.** Созданы `Occasion`, `Bouquet` и `Order` со связями `ForeignKey`, миграции `0001`–`0003` описывают таблицы, сортировку и таблицу истории. Публичный каталог построен на `ReadOnlyModelViewSet`, поэтому гостю доступны `list` и `retrieve`, но не изменение. Личные заказы построены на `GenericViewSet` с миксинами `CreateModelMixin`, `ListModelMixin`, `DestroyModelMixin`: есть только `POST`, `GET` списка и `DELETE`. Обновление и получение отдельного заказа специально не подключены.
+**Что реализовано.** Созданы `Occasion`, `Bouquet` и `Order` со связями `ForeignKey`, миграции `0001`–`0003` описывают таблицы, сортировку и таблицу истории. Публичный каталог построен на `ReadOnlyModelViewSet`, поэтому его **стандартные CRUD-операции** — только `list` и `retrieve`, без изменения через `POST/PUT/PATCH` на `/api/bouquets/`. Дополнительные GET-действия через `@action` (например, `seasonal`) разрешены явно. Отдельный POST-action создания заказа также подключается через `@action`, но имеет собственные права `IsAuthenticated` (подробнее в пункте 13). Личные заказы построены на `GenericViewSet` с миксинами `CreateModelMixin`, `ListModelMixin`, `DestroyModelMixin`: есть только `POST`, `GET` списка и `DELETE`. Обновление и получение отдельного заказа специально не подключены.
 
 Доступ защищён на двух уровнях. `permission_classes = [IsAuthenticated]` отклоняет гостя, а `get_queryset()` фильтрует уже разрешённый список по `owner=self.request.user`. Поэтому чужой заказ не попадает в список, а его `id` при удалении даёт `404`. `perform_create()` передаёт `owner=self.request.user` в `serializer.save()`, а поле `owner` сериализатора только для чтения. Клиент не может назначить заказ другому пользователю.
 
 **Где смотреть в коде.**
 
 - `flowers/models.py`: `Occasion`, `Bouquet`, `Order`; связи, `on_delete`, `related_name`, `Meta.ordering`, `__str__`;
-- `flowers/serializers.py`: `BouquetSerializer`, `OrderSerializer`, поле `owner`;
+- `flowers/serializers.py`: `BouquetSerializer` (каталог), `OrderSerializer` (полный сериализатор заказа с тремя правилами), `CreateOrderFromBouquetSerializer` (одно поле `delivery_date` только для отображения HTML-формы);
 - `flowers/views.py`: `BouquetViewSet` и `OrderViewSet`, методы `get_queryset()` и `perform_create()`;
 - `flowers/urls.py`: `DefaultRouter`, регистрация `bouquets` и `orders`;
 - `config/urls.py`: подключение `/api/`, `/api-auth/` и `/admin/`;
@@ -506,53 +506,60 @@ python manage.py test flowers.tests.ThreeBusinessRulesTests
 
 ### Пункт 13. Сделать два дополнительных действия во ViewSet через @action
 
-**Что реализовано.** В `BouquetViewSet` реализованы оба действия из карточки варианта 05 — и `detail=False`, и `detail=True`:
+**Что реализовано.** В `BouquetViewSet` реализованы два разных типа дополнительных действий:
 
-1. `GET /api/bouquets/seasonal/` — `@action(methods=["get"], detail=False)`: коллекция сезонных букетов вне архива.
-2. `POST /api/bouquets/{id}/create-orders/` — `@action(methods=["get", "post"], detail=True, url_path="create-orders", permission_classes=[IsAuthenticated])`: вошедший пользователь заказывает букет с `id` из адреса.
+1. `GET /api/bouquets/seasonal/` — `@action(methods=["get"], detail=False)`: действие над коллекцией, возвращает сезонные букеты вне архива. Оно было ещё реализовано в пункте 6 на «3».
+2. Дополнительный адрес `/api/bouquets/{id}/create-orders/` — `@action(methods=["get", "post"], detail=True, url_path="create-orders", permission_classes=[IsAuthenticated])`: действие над конкретным букетом по `id` из URL. Создание заказа выполняется через **POST** (это и требует вариант); метод `GET` разрешён дополнительно только как удобный предпросмотр HTML-формы для браузера и ничего не записывает в БД.
 
-Второе действие берёт букет через `self.get_object()` из URL и записывает его `pk` в данные сериализатора, поэтому клиент не может подменить букет JSON-полем `bouquet`. Оно создаёт `OrderSerializer` с теми же полями и методами валидации, что обычный `OrderViewSet`: проверяет `bouquet` (цена и архив) и `delivery_date`. Владелец сохраняется через `serializer.save(owner=request.user)`. Ответ возвращается с кодом `201`.
+**Почему второй POST нужен, если заказ и раньше можно было создать.** Бизнес-сущность заказа не меняется: обычный `POST /api/orders/` (через `CreateModelMixin`) и новый дополнительный POST создают одинаковую модель `Order`. Различаются адрес вызова и место, откуда берётся букет. В стандартном запросе клиент передаёт `bouquet` в JSON; в дополнительном action `id` букета берётся из адреса `/api/bouquets/{id}/create-orders/` и сервер записывает его в `data['bouquet']`, перезаписывая возможное JSON-значение. Пункт намеренно проверяет умение сделать именно два типа `@action` и общие для них правила, а не придумать новую модель.
 
-Права согласованы намеренно:
+**Права и валидация одинаковые.** В обоих способах требуется вход: у `OrderViewSet` стоит `IsAuthenticated`, а у декоратора action указан `permission_classes=[IsAuthenticated]`, который перекрывает классовый `AllowAny` публичного каталога **только для этого дополнения**. Владелец сохраняется на сервере через `save(owner=request.user)`, а поле `owner` в сериализаторе только для чтения. Оба пути проверяют данные полным `OrderSerializer`: доставка не раньше завтра, положительная цена и отсутствие архива. При ошибке вызывается `ValidationError` до сохранения и возвращается `400`.
 
-- на обоих способах создания требуется `IsAuthenticated`: в стандартном `OrderViewSet` через `permission_classes`, в действии через именованный аргумент декоратора `permission_classes=[IsAuthenticated]` (перекрывает классовый `AllowAny` публичного каталога);
-- оба адреса используют один и тот же класс `OrderSerializer` и `raise_exception=True` до сохранения.
+**Как устроена HTML-форма в браузере.** В `BouquetViewSet` основной `serializer_class` — `BouquetSerializer`, поэтому без переопределения DRF рисовал бы в HTML поля букета. Добавлен метод `get_serializer_class()`, который только для `self.action == 'create_orders'` возвращает `CreateOrderFromBouquetSerializer` — наследника `OrderSerializer` с единственным полем `delivery_date`. Благодаря этому GET на адрес действия открывает компактную форму (дата завтра уже подставлена), но отправка формы идёт как POST и вызывает полный `OrderSerializer`. Это исправление интерфейса формы, а не изменение правил заказа.
+
+**Почему POST-action допустим внутри `ReadOnlyModelViewSet`.** Этот базовый класс ограничивает только **стандартные CRUD-адреса** (`list` и `retrieve`); стандартные изменения каталога через `POST /api/bouquets/` остаются недоступными (`405` для гостя). Декоратор `@action` явно регистрирует отдельный дополнительный маршрут со своим набором методов и прав.
 
 **Где смотреть в коде.**
 
-- `flowers/views.py`: `BouquetViewSet.seasonal()`, `BouquetViewSet.create_orders()`, `OrderViewSet`;
-- `flowers/serializers.py`: общий `OrderSerializer`;
-- `flowers/urls.py`: маршруты формируются через `DefaultRouter`;
-- `flowers/tests.py`: `AdditionalActionsTests` и `CatalogFeaturesTests`.
+- `flowers/views.py`: `BouquetViewSet.get_serializer_class()`, `BouquetViewSet.seasonal()`, `BouquetViewSet.create_orders()` и обычный `OrderViewSet`;
+- `flowers/serializers.py`: полный `OrderSerializer` — валидация заказа; `CreateOrderFromBouquetSerializer` — отображение HTML-формы;
+- `flowers/urls.py`: автоматические маршруты `DefaultRouter`;
+- `flowers/tests.py`: `AdditionalActionsTests` — 4 теста, включая тест HTML-формы.
 
 **Как повторить.**
 
-1. Войти как `anna` и выполнить:
+Войти в браузере как `anna` и открыть прямой адрес:
 
-   ```http
+`http://127.0.0.1:8000/api/bouquets/1/create-orders/`
+
+По GET откроется HTML-форма только с полем `delivery_date` (заполнена завтрашней датой). Отправка формы выполняет POST: должно быть создание заказа с `bouquet=1` и `owner` = id Анны (`201`). Дата сегодня вернёт `400` с `delivery_date`, без записи в БД. Тот же адрес из окна инкогнито без входа даст `403`.
+
+Программный POST для проверки JSON:
+
+```http
 POST /api/bouquets/7/create-orders/ HTTP/1.1
-   Content-Type: application/json
+Content-Type: application/json
 
-   {"delivery_date": "ДАТА_ЗАВТРА"}
+{"delivery_date": "ДАТА_ЗАВТРА_ГГГГ-ММ-ДД"}
 ```
 
-   В ответе ожидаются `id` заказа, `"bouquet": 7`, `owner` = id Анны и та же дата. В БД можно найти `Order.objects.get(pk=id_из_ответа)` и проверить связи `order.bouquet_id == 7` и `order.owner == anna`.
-2. Запустить автоматические проверки:
+Автоматическая проверка:
 
-   ```bash
-   python manage.py test flowers.tests.AdditionalActionsTests
-   ```
+```bash
+python manage.py test flowers.tests.AdditionalActionsTests
+# В Docker из терминала на Mac:
+docker compose exec -T web python manage.py test flowers.tests.AdditionalActionsTests
+```
 
-**Результат проверки.** Все тесты `AdditionalActionsTests` проходят:
+**Результат проверки.** Все **4** теста `AdditionalActionsTests` проходят (в общем наборе — **25 тестов, OK**):
 
-- по `GET` на адрес действия вошедший пользователь получает HTML-форму только с `delivery_date` (без полей `name`, `occasion`, `price`, `stems`); по `GET` гостю возвращается `403`;
-- без входа корректный JSON на оба адреса (`POST /api/orders/` и `POST /api/bouquets/{id}/create-orders/`) возвращает `403`, количество заказов в БД не меняется;
-- после входа один и тот же ошибочный `delivery_date` (сегодняшняя дата) на оба адреса возвращает `400` с ошибкой `delivery_date`, новых записей нет;
-- одинаково на обоих адресах нулевая цена и архивный букет дают `400` с ошибкой `bouquet` и `0` созданных заказов; для действия некорректный букет подставлялся именно в URL, а не только в JSON;
-- корректный заказ возвращает `201` и сохраняет правильного владельца и букет;
-- при попытке в JSON передать чужой `bouquet` и чужой `owner` в действие итоговый заказ всё равно связан с букетом из URL и текущим `request.user`.
+- по GET на адрес действия вошедший пользователь получает `200` и HTML-форму с `delivery_date`, без полей `name`, `occasion`, `price`, `stems`; по GET гостю возвращается `403`;
+- без входа POST корректных данных на оба адреса возвращает `403`, количество заказов в БД не меняется;
+- после входа дата сегодня даёт `400` с ошибкой `delivery_date` и на `/api/orders/`, и на action; новых записей нет;
+- нулевая цена и архивный букет дают `400` с ошибкой `bouquet` на обоих путях (для action некорректный букет передаётся в URL);
+- корректный POST даёт `201` и верного владельца; переданные в теле чужие `bouquet` и `owner` игнорируются в пользу URL и сессии.
 
-Первое действие `GET /api/bouquets/seasonal/` без входа возвращает `200` и 6 сезонных букетов вне архива на фикстуре. Соответствующий тест в общем наборе из 25 тестов проходит.
+Первое действие `GET /api/bouquets/seasonal/` без входа возвращает `200` и **6** сезонных букетов вне архива на чистой фикстуре; этот сценарий подтверждён тестом `test_search_and_seasonal_action`.
 
 ---
 

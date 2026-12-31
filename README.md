@@ -212,6 +212,8 @@ GET /api/bouquets/?seasonal=true&archived=false HTTP/1.1
 GET /api/bouquets/?price_max=100 HTTP/1.1
 ```
 
+> **О каких данных речь:** все точные числа ниже и в отчёте — для **чистой фикстуры `demo.json`** в пустой базе. Если вы вручную добавили букеты в постоянную Docker-базу, живой `count` может быть больше — это ожидаемо. Изолированные автотесты используют `demo.json` в отдельной `test_flowers` и поэтому дают одинаковые числа независимо от вашей базы.
+
 На чистой фикстуре ожидаются значения `count`: **5, 7, 10, 6, 11, 6, 0** соответственно. При `archived=false` на первой странице 10 объектов, а одиннадцатый находится на `?archived=false&page=2`. При отсутствии совпадений возвращаются `200`, `count=0` и `results=[]`.
 
 Поиск:
@@ -283,7 +285,7 @@ Content-Type: application/json
 }
 ```
 
-Букет берётся из адреса, владелец — из `request.user`. В браузере под вошедшим пользователем адрес `http://127.0.0.1:8000/api/bouquets/1/create-orders/` можно открыть напрямую: GET показывает HTML-форму только с полем `delivery_date` (уже заполнена завтрашней датой), а отправка формы выполняет POST. Поля названия букета, цены и стеблей в этой форме не требуются. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа `403`, при нарушении любого правила — `400` без записи в БД.
+Букет берётся из адреса, владелец — из `request.user`. В браузере под вошедшим пользователем адрес `http://127.0.0.1:8000/api/bouquets/1/create-orders/` можно открыть напрямую: GET показывает HTML-форму только с полем `delivery_date` (уже заполнена завтрашней датой), а отправка формы выполняет POST. Поля названия букета, цены и стеблей в этой форме не требуются. `ReadOnlyModelViewSet` ограничивает только стандартный CRUD каталога, поэтому явно добавленный `@action` POST на дополнительном адресе не конфликтует с публичным только-чтением `GET /api/bouquets/`. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа `403`, при нарушении любого правила — `400` без записи в БД.
 
 
 ### 5.6. Четыре способа фильтрации записей (пункт 17)
@@ -348,6 +350,22 @@ docker compose exec web python manage.py test
 ```text
 Ran 25 tests
 OK
+```
+
+Проверить отдельные группы новых пунктов можно точечно (локально — как показано, в Docker добавить префикс `docker compose exec -T` перед `web` и команду):
+
+```bash
+python manage.py test flowers.tests.QQueriesTests
+python manage.py test flowers.tests.ThreeBusinessRulesTests
+python manage.py test flowers.tests.AdditionalActionsTests
+python manage.py test flowers.tests.FilteringMethodsTests
+python manage.py test flowers.tests.AdminConfigurationTests.test_xlsx_two_work_scenarios
+```
+
+Для проверки работающего в Docker сервера форма команды такая:
+
+```bash
+docker compose exec -T web python manage.py test flowers.tests.AdditionalActionsTests
 ```
 
 Тесты используют отдельную тестовую БД и проверяют:

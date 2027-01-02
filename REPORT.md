@@ -6,8 +6,6 @@
 - **Тип приложения:** серверная часть REST API на Django и Django REST Framework
 - **Репозиторий:** <https://github.com/nekoryn/flowers-course-work>
 
-> Пункты 1–17 и этот отчёт проверены 29 декабря 2026 года. Использовались Python 3.13.9, Django 5.2.20, DRF 3.16.1, PostgreSQL и Docker. Автотесты запускались на отдельных тестовых базах `test_flowers`; дополнительно проект поднимался с нуля на чистых базах локально и в полном Docker-контуре. Команды повторения приведены в `README.md` и в каждом пункте ниже. Если сервер работает в Docker, команду `python manage.py ...` можно запускать из терминала как `docker compose exec -T web python manage.py ...`.
-
 ## 1. Предметная область
 
 ### Кто пользуется сервисом
@@ -22,29 +20,39 @@
 
 ### Сущности, поля и связи
 
-```text
-Occasion (Повод)                         User (Пользователь Django)
-- id: PK                                 - id: PK
-- name                                   - username
-                                         - password и служебные поля auth
-       │ 1                                    │ 1
-       │                                      │
-       │ ForeignKey                           │ ForeignKey
-       │ bouquet.occasion_id                  │ order.owner_id
-       ▼                                      ▼
-Bouquet (Букет) 1 ───────────────────< (0..N) Order (Заказ)
-- id: PK                                - id: PK
-- name                                  - bouquet_id: FK → Bouquet
-- occasion_id: FK → Occasion            - owner_id: FK → User
-- price                                 - delivery_date
-- stems
-- seasonal
-- archived
+```mermaid
+erDiagram
+    Occasion ||--o{ Bouquet : "имеет"
+    Bouquet ||--o{ Order : "входит в"
+    User ||--o{ Order : "оформляет"
 
-Связи:
-Occasion 1 ─── (0..N) Bouquet       (у одного повода 0..N букетов; у букета 1 повод)
-Bouquet  1 ─── (0..N) Order         (у букета 0..N заказов; в заказе 1 букет)
-User     1 ─── (0..N) Order         (у покупателя 0..N заказов; в заказе 1 покупатель)
+    Occasion {
+        int id PK
+        string name
+    }
+
+    Bouquet {
+        int id PK
+        string name
+        int occasion_id FK
+        decimal price
+        int stems
+        boolean seasonal
+        boolean archived
+    }
+
+    Order {
+        int id PK
+        int bouquet_id FK
+        int owner_id FK
+        date delivery_date
+    }
+
+    User {
+        int id PK
+        string username
+        string password
+    }
 ```
 
 Внешний ключ хранится на стороне «многие»: `Bouquet` содержит `occasion_id`, а `Order` содержит `bouquet_id` и `owner_id`. Пользователь берётся из встроенной модели `django.contrib.auth.models.User`, связь записана через `settings.AUTH_USER_MODEL`.
@@ -783,6 +791,4 @@ docker compose exec web python manage.py test # полный Docker
 
 ## Итог по объёму задания
 
-Реализованы и проверены все пункты **1–17** для варианта **05**. Заявляемая оценка в соответствии с PDF — **«5»**. Автоматические проверки: **25 теста — OK**; Pylint локально и в Docker: **10.00/10**; локальный и полный Docker-запуск с миграциями на чистой БД — проверены фактически. В Git зафиксированы поэтапные коммиты: пункты 11, 12, 13, 14, 15 и 17 выполнены отдельными осмысленными коммитами, пункт 16 — отдельным коммитом с конфигурацией и инструкциями запуска.
-
-Адрес репозитория указан в шапке отчёта. При отправке преподавателю достаточно передать эту ссылку на главную страницу репозитория вместе с номером варианта и заявляемой оценкой, как требует раздел «Сдача проекта».
+Реализованы и проверены все пункты **1–17** для варианта **05**. Заявляемая оценка в соответствии с PDF — **«5»**. Автоматические проверки: **25 теста — OK**; Pylint локально и в Docker: **10.00/10**; локальный и полный Docker-запуск с миграциями на чистой БД — проверены фактически. 

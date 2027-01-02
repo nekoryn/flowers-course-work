@@ -55,7 +55,7 @@
     ├── models.py                  # Occasion, Bouquet и Order
     ├── queries.py                 # Два сложных Q-запроса для пункта 11
     ├── serializers.py             # JSON и три бизнес-правила заказа
-    ├── tests.py                   # 25 теста API, админки, экспорта и правил
+    ├── tests.py                   # 25 тестов API, админки, экспорта и правил
     ├── urls.py                    # DefaultRouter для API
     ├── views.py                   # ViewSet и дополнительные @action
     ├── fixtures/
@@ -97,15 +97,15 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-По умолчанию локальный Python подключается к базе по `localhost:5432`, поэтому в `.env` для этого сценария должны быть значения:
+По умолчанию локальный Python подключается к базе по `localhost:5432`. Эти значения уже заданы в `.env.example` через `POSTGRES_HOST`, `POSTGRES_PORT` и `POSTGRES_PUBLISH_PORT`. Docker Compose читает `.env` автоматически, а локальный `manage.py` использует только переменные окружения shell.
 
-```text
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_PUBLISH_PORT=5432
+Если порт `5432` на компьютере занят, укажите в `.env` другой внешний порт, например `POSTGRES_PUBLISH_PORT=55432`, и перед локальными командами `manage.py` экспортируйте его в shell:
+
+```bash
+export POSTGRES_PORT=55432
 ```
 
-Если порт `5432` на компьютере занят, поменяйте **обе** переменные `POSTGRES_PORT` и `POSTGRES_PUBLISH_PORT` на другой порт, например `55432`. Внутри Docker-сети `web` всегда обращается к `db` по порту `5432`, поэтому смена внешнего порта не ломает полный Docker-запуск.
+Внутри Docker-сети `web` всегда обращается к `db` по порту `5432`, поэтому смена внешнего порта не влияет на полный Docker-запуск.
 
 Адреса после запуска:
 
@@ -142,7 +142,7 @@ docker compose exec web python manage.py test
 docker compose exec web python -m pylint config flowers --rcfile=.pylintrc
 ```
 
-Остановка контейнеров и удаление временной базы Docker-volume:
+Остановка контейнеров и удаление volume с данными БД (`postgres_data`):
 
 ```bash
 docker compose down
@@ -178,7 +178,7 @@ GET /api/bouquets/seasonal/ HTTP/1.1
 - список и существующая карточка без входа возвращают `200`;
 - неизвестный `id` возвращает `404`;
 - гостю доступен только `GET` (изменяющие методы каталога возвращают `405`);
-- используется `PageNumberPagination` с размером страницы 10; `count` показывает общее число найденных записей, а `results` — текущую страницу. В `Meta.ordering` моделей задан стабильный порядок: у `Bouquet` — `["name", "id"]`, у `Order` — `["delivery_date", "id"]`, поэтому одинаковые названия не ломают страницы, а у каждого объекта свой `id`.
+- используется `PageNumberPagination` с размером страницы 10; `count` показывает общее число найденных записей, а `results` — текущую страницу. В `Meta.ordering` моделей задан стабильный порядок: у `Bouquet` — `["name", "id"]`, у `Order` — `["delivery_date", "id"]`, поэтому порядок записей остаётся однозначным даже при одинаковых названиях.
 
 ### 5.2. Пять фильтров FilterSet
 
@@ -212,7 +212,7 @@ GET /api/bouquets/?seasonal=true&archived=false HTTP/1.1
 GET /api/bouquets/?price_max=100 HTTP/1.1
 ```
 
-> **О каких данных речь:** все точные числа ниже и в отчёте — для **чистой фикстуры `demo.json`** в пустой базе. Если вы вручную добавили букеты в постоянную Docker-базу, живой `count` может быть больше — это ожидаемо. Изолированные автотесты используют `demo.json` в отдельной `test_flowers` и поэтому дают одинаковые числа независимо от вашей базы.
+> **Примечание о данных:** точные числа ниже и в отчёте приведены для фикстуры `demo.json`, загруженной в пустую базу. После ручного добавления букетов значения `count` могут отличаться. Автотесты загружают фикстуру в отдельную тестовую БД, поэтому их результаты не зависят от основной базы.
 
 На чистой фикстуре ожидаются значения `count`: **5, 7, 10, 6, 11, 6, 0** соответственно. При `archived=false` на первой странице 10 объектов, а одиннадцатый находится на `?archived=false&page=2`. При отсутствии совпадений возвращаются `200`, `count=0` и `results=[]`.
 
@@ -222,7 +222,7 @@ GET /api/bouquets/?price_max=100 HTTP/1.1
 GET /api/bouquets/?search=роз HTTP/1.1
 ```
 
-Поиск работает через DRF `SearchFilter` с `search_fields = ["name"]`. На демоданных находится 5 букетов, в названиях которых есть фрагмент «роз».
+Поиск работает через DRF `SearchFilter` с `search_fields = ["name"]`. В демонстрационных данных 5 букетов содержат фрагмент «роз» в названии.
 
 ### 5.3. Дополнительные GET-фильтры пункта 17
 
@@ -285,7 +285,7 @@ Content-Type: application/json
 }
 ```
 
-Букет берётся из адреса, владелец — из `request.user`. В браузере под вошедшим пользователем адрес `http://127.0.0.1:8000/api/bouquets/1/create-orders/` можно открыть напрямую: GET показывает HTML-форму только с полем `delivery_date` (уже заполнена завтрашней датой), а отправка формы выполняет POST. Поля названия букета, цены и стеблей в этой форме не требуются. `ReadOnlyModelViewSet` ограничивает только стандартный CRUD каталога, поэтому явно добавленный `@action` POST на дополнительном адресе не конфликтует с публичным только-чтением `GET /api/bouquets/`. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа `403`, при нарушении любого правила — `400` без записи в БД.
+Букет берётся из URL, владелец — из `request.user`, а права `IsAuthenticated` заданы декоратором `@action`. В браузере под вошедшим пользователем адрес `http://127.0.0.1:8000/api/bouquets/1/create-orders/` можно открыть напрямую: GET показывает HTML-форму только с полем `delivery_date`, а отправка формы выполняет POST. Валидация через `OrderSerializer` общая с `POST /api/orders/`: без входа возвращается `403`, при нарушении любого правила — `400` без записи в БД.
 
 
 ### 5.6. Четыре способа фильтрации записей (пункт 17)
@@ -352,7 +352,7 @@ Ran 25 tests
 OK
 ```
 
-Проверить отдельные группы новых пунктов можно точечно (локально — как показано, в Docker добавить префикс `docker compose exec -T` перед `web` и команду):
+Отдельные группы тестов можно запустить локально:
 
 ```bash
 python manage.py test flowers.tests.QQueriesTests
@@ -362,7 +362,7 @@ python manage.py test flowers.tests.FilteringMethodsTests
 python manage.py test flowers.tests.AdminConfigurationTests.test_xlsx_two_work_scenarios
 ```
 
-Для проверки работающего в Docker сервера форма команды такая:
+То же в Docker:
 
 ```bash
 docker compose exec -T web python manage.py test flowers.tests.AdditionalActionsTests
@@ -396,7 +396,7 @@ docker compose exec web python -m pylint config flowers --rcfile=.pylintrc
 
 Ожидаемая оценка: **10.00/10** (требуется не меньше 9/10).
 
-В `.pylintrc` подключены `pylint_django` и `config.settings`, установлен `max-line-length=100`. Не отключены категории `warning`, `convention` или `refactor`. Отключены только два точечных архитектурных правила: `too-many-ancestors` (ViewSet и Admin по своей природе наследуют классы DRF, import-export и simple-history) и `too-few-public-methods` (внутренние `Meta` являются декларативными настройками). В коде нет `# pylint: disable=...`.
+В `.pylintrc` подключены `pylint_django` и `config.settings`, установлен `max-line-length=100`. Проверка охватывает категории `warning`, `convention` и `refactor`. Отключены только два архитектурных правила: `too-many-ancestors` (ViewSet и Admin наследуют классы DRF, import-export и simple-history) и `too-few-public-methods` (внутренние `Meta` являются декларативными настройками). В коде нет `# pylint: disable=...`.
 
 ## 10. Админка, история и XLSX
 
@@ -499,7 +499,7 @@ http://127.0.0.1:8000/admin/flowers/bouquet/export/
 | 8 | XLSX и три метода | Раздел 10.3: URL и три метода настройки | Пункт 8 |
 | 9 | Пять настроек админки | Раздел 10.1: адреса и пять сценариев | Пункт 9 |
 | 10 | Подготовка к вопросам защиты | Механизмы, описанные в разделах 5–11 | Пункт 10 и вопросы защиты PDF |
-| 11 | Два запроса с `Q` | Раздел 7: `&`, оператор ИЛИ, `~`, файлы `queries.py` | Пункт 11 |
+| 11 | Два запроса с `Q` | Раздел 7: `&`, `|`, `~`, файл `queries.py` | Пункт 11 |
 | 12 | Три бизнес-правила | Раздел 6: таблица правил и пар ответов | Пункт 12 |
 | 13 | Два `@action` | Раздел 5.5: `detail=False` и `detail=True` с `permission_classes` | Пункт 13 |
 | 14 | Два сценария XLSX | Раздел 10.3: URL, цели/строки/поля/кастомизация, `exports/` | Пункт 14 |
